@@ -7,8 +7,15 @@ from sqlalchemy.orm import Session
 from api.database import get_db
 from api.routers.auth import router as auth_router
 import os
+from api.config import settings
 
-app = FastAPI(title="Bikeshop Cashier")
+is_prod = settings.ENVIRONMENT == "production"
+app = FastAPI(
+    title="Bikeshop Cashier",
+    docs_url=None if is_prod else "/docs",
+    redoc_url=None,
+    openapi_url=None if is_prod else "/openapi.json",
+)
 app.include_router(auth_router, prefix="/api")
 
 @app.get("/api/health")
