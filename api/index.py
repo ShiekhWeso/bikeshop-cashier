@@ -5,6 +5,7 @@ from fastapi import Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from api.database import get_db
+import os
 
 app = FastAPI(title="Bikeshop Cashier")
 
@@ -21,4 +22,5 @@ def db_check(db: Session = Depends(get_db)):
     db.execute(text("select 1"))
     return {"db": "ok"}
 
-app.mount("/", StaticFiles(directory=PUBLIC, html=True, check_dir=False), name="public")
+if not os.getenv("VERCEL"):
+    app.mount("/", StaticFiles(directory=PUBLIC, html=True, check_dir=False), name="public")
