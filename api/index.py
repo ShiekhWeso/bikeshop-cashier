@@ -5,9 +5,11 @@ from fastapi import Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from api.database import get_db
+from api.routers.auth import router as auth_router
 import os
 
 app = FastAPI(title="Bikeshop Cashier")
+app.include_router(auth_router, prefix="/api")
 
 @app.get("/api/health")
 def health():

@@ -8,7 +8,13 @@ async function api(path, options = {}) {
       ...(options.headers || {}),
     },
   });
-  if (res.status === 401) { localStorage.removeItem("token"); location.href = "/login.html"; return; }
+  if (res.status === 401) {
+    localStorage.removeItem("token");
+    if (path !== "/auth/login") {
+      location.href = "/login.html";
+      return;
+    }
+  }
   if (!res.ok) throw new Error((await res.json()).detail || "حدث خطأ");
   return res.json();
 }

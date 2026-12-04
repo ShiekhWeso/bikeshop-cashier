@@ -13,6 +13,8 @@
     <div class="container d-flex justify-content-between align-items-center py-3">
       <span class="brand fs-4">كاشير المحل</span>
       <div class="d-flex gap-2">
+        <span id="userName" class="align-self-center"></span>
+        <button id="logoutBtn" type="button" class="btn btn-outline-secondary">تسجيل الخروج</button>
         <a href="/debts.html" class="btn btn-outline-secondary">الديون</a>
         <a href="/reports.html" class="btn btn-outline-secondary">الاستطلاع</a>
         <a href="/settings.html" class="btn btn-outline-secondary">الإعدادات</a>
@@ -25,5 +27,15 @@
       <div class="col-12 col-md-6"><a href="/purchase.html" class="big-btn btn-accent">الشراء والمصاريف (−)</a></div>
     </div>
   </div>
+  <script src="/js/api.js"></script>
+  <script>
+    document.getElementById("logoutBtn").onclick = () => {
+      localStorage.removeItem("token");
+      location.href = "/login.html";
+    };
+    api("/auth/me").then((user) => {
+      if (user) document.getElementById("userName").textContent = user.name;
+    }).catch((error) => console.error(error));
+  </script>
 </body>
 </html>

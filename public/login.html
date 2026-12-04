@@ -14,18 +14,23 @@
       <h2 class="brand text-center mb-1">كاشير المحل</h2>
       <p class="text-center text-muted mb-4">سجّل دخولك لإدارة الحركات</p>
       <div id="error" class="alert alert-danger d-none"></div>
-      <label class="form-label fw-semibold">البريد الإلكتروني</label>
-      <input id="email" type="email" class="form-control mb-3" placeholder="name@example.com">
-      <label class="form-label fw-semibold">كلمة المرور</label>
-      <input id="password" type="password" class="form-control mb-4">
-      <button id="loginBtn" class="btn btn-brand w-100 py-2 fw-bold">تسجيل الدخول</button>
+      <form id="loginForm">
+        <label for="email" class="form-label fw-semibold">البريد الإلكتروني</label>
+        <input id="email" type="email" class="form-control mb-3" autocomplete="username" required>
+        <label for="password" class="form-label fw-semibold">كلمة المرور</label>
+        <input id="password" type="password" class="form-control mb-4" autocomplete="current-password" required>
+        <button id="loginBtn" type="submit" class="btn btn-brand w-100 py-2 fw-bold">تسجيل الدخول</button>
+      </form>
     </div>
   </div>
   <script src="/js/api.js"></script>
   <script>
-    document.getElementById("loginBtn").onclick = async () => {
+    document.getElementById("loginForm").onsubmit = async (event) => {
+      event.preventDefault();
       const err = document.getElementById("error");
+      const button = document.getElementById("loginBtn");
       err.classList.add("d-none");
+      button.disabled = true;
       try {
         const data = await api("/auth/login", {
           method: "POST",
@@ -36,7 +41,12 @@
         });
         localStorage.setItem("token", data.access_token);
         location.href = "/cashier.html";
-      } catch (e) { err.textContent = e.message; err.classList.remove("d-none"); }
+      } catch (e) {
+        err.textContent = e.message;
+        err.classList.remove("d-none");
+      } finally {
+        button.disabled = false;
+      }
     };
   </script>
 </body>
