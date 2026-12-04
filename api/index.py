@@ -6,6 +6,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from api.database import get_db
 from api.routers.auth import router as auth_router
+from api.routers.categories import router as categories_router
+from api.routers.transactions import router as transactions_router
 import os
 from api.config import settings
 
@@ -17,6 +19,8 @@ app = FastAPI(
     openapi_url=None if is_prod else "/openapi.json",
 )
 app.include_router(auth_router, prefix="/api")
+app.include_router(categories_router, prefix="/api")
+app.include_router(transactions_router, prefix="/api")
 
 @app.get("/api/health")
 def health():

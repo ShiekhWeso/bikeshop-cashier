@@ -1,3 +1,7 @@
+if (!localStorage.getItem("token") && !location.pathname.endsWith("/login.html")) {
+  location.replace("/login.html");
+}
+
 async function api(path, options = {}) {
   const token = localStorage.getItem("token");
   const res = await fetch("/api" + path, {

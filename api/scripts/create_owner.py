@@ -4,7 +4,7 @@ from getpass import getpass
 from sqlalchemy import func, select
 
 from api.database import SessionLocal
-from api.models import Branch, User
+from api.models import Branch, Category, User
 from api.services.auth import hash_password
 
 
@@ -45,6 +45,19 @@ def main() -> None:
                 role="owner",
                 branch_id=branch.id,
             )
+        )
+        existing_names = set(
+            db.scalars(
+                select(Category.name).where(
+                    Category.branch_id == branch.id,
+                    Category.name.in_(("صيانة وتصليح", "بيع بضاعة وقطع")),
+                )
+            )
+        )
+        db.add_all(
+            Category(branch_id=branch.id, name=name, kind="sale", is_active=True)
+            for name in ("صيانة وتصليح", "بيع بضاعة وقطع")
+            if name not in existing_names
         )
         branch_name = branch.name
 

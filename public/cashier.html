@@ -26,6 +26,12 @@
       <div class="col-12 col-md-6"><a href="/sale.html" class="big-btn btn-brand">البيع (+)</a></div>
       <div class="col-12 col-md-6"><a href="/purchase.html" class="big-btn btn-accent">الشراء والمصاريف (−)</a></div>
     </div>
+    <section class="mt-5">
+      <h2 class="h4 fw-bold mb-3">حركات اليوم</h2>
+      <div id="transactionList" class="d-grid gap-2" aria-live="polite">
+        <p class="text-muted">جارٍ تحميل الحركات...</p>
+      </div>
+    </section>
   </div>
   <script src="/js/api.js"></script>
   <script>
@@ -36,6 +42,62 @@
     api("/auth/me").then((user) => {
       if (user) document.getElementById("userName").textContent = user.name;
     }).catch((error) => console.error(error));
+
+    const today = new Date();
+    const todayString = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, "0"),
+      String(today.getDate()).padStart(2, "0"),
+    ].join("-");
+    const typeLabels = {
+      sale: "بيع",
+      purchase_goods: "شراء بضاعة",
+      shop_expense: "مصروف محل",
+      business_obligation: "التزام تجاري",
+      employee_withdrawal: "سحوبات موظف",
+    };
+    api(`/transactions?date_from=${todayString}&date_to=${todayString}&limit=500`)
+      .then((transactions) => {
+        const list = document.getElementById("transactionList");
+        list.replaceChildren();
+        if (!transactions || transactions.length === 0) {
+          const emptyMessage = document.createElement("p");
+          emptyMessage.className = "text-muted";
+          emptyMessage.textContent = "لا توجد حركات اليوم";
+          list.append(emptyMessage);
+          return;
+        }
+        transactions.forEach((transaction) => {
+          const item = document.createElement("article");
+          item.className = "card-soft transaction-row";
+          if (transaction.cancelled_at) item.classList.add("cancelled-row");
+          const info = document.createElement("div");
+          const time = document.createElement("time");
+          time.className = "small text-muted";
+          time.dateTime = transaction.created_at;
+          time.textContent = new Date(transaction.created_at).toLocaleTimeString("ar", {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+          const details = document.createElement("div");
+          details.textContent = transaction.details || typeLabels[transaction.type];
+          if (transaction.cancelled_at) details.textContent += " - ملغاة";
+          info.append(time, details);
+
+          const amount = document.createElement("strong");
+          const isSale = Number(transaction.amount) > 0;
+          amount.className = isSale ? "text-success" : "text-danger";
+          amount.textContent = `${isSale ? "+" : ""}${Number(transaction.amount).toLocaleString("ar", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`;
+          item.append(info, amount);
+          list.append(item);
+        });
+      })
+      .catch((error) => {
+        document.getElementById("transactionList").textContent = error.message;
+      });
   </script>
 </body>
 </html>

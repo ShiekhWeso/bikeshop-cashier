@@ -1,4 +1,8 @@
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from datetime import datetime
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class LoginRequest(BaseModel):
@@ -26,3 +30,98 @@ class UserResponse(BaseModel):
     email: str
     role: str
     branch_id: int | None
+
+
+class SaleRequest(BaseModel):
+    category_id: int
+    cost: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    details: str = Field(default="", max_length=10000)
+
+
+class PurchaseRequest(BaseModel):
+    type: Literal[
+        "purchase_goods",
+        "shop_expense",
+        "business_obligation",
+        "employee_withdrawal",
+    ]
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    details: str = Field(default="", max_length=10000)
+    employee_id: int | None = None
+
+    @model_validator(mode="after")
+    def withdrawal_needs_employee(self) -> "PurchaseRequest":
+        if self.type == "employee_withdrawal" and self.employee_id is None:
+            raise ValueError("يجب اختيار الموظف")
+        if self.type != "employee_withdrawal" and self.employee_id is not None:
+            raise ValueError("لا يمكن تحديد موظف لهذا النوع")
+        return self
+
+
+class TransactionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    branch_id: int
+    user_id: int
+    type: str
+    category_id: int | None
+    amount: Decimal
+    cost: Decimal | None
+    details: str
+    employee_id: int | None
+    created_at: datetime
+    cancelled_at: datetime | None
+    cancelled_by: int | None
+    cancel_reason: str | None
+
+
+class CancelRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def reason_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("سبب الإلغاء مطلوب")
+        return value.strip()
+
+
+class CategoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def name_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("اسم التصنيف مطلوب")
+        return value.strip()
+
+
+class CategoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    is_active: bool | None = None
+
+    @model_validator(mode="after")
+    def has_update(self) -> "CategoryUpdate":
+        if self.name is None and self.is_active is None:
+            raise ValueError("يجب تقديم تعديل واحد على الأقل")
+        if self.name is not None and not self.name.strip():
+            raise ValueError("اسم التصنيف مطلوب")
+        return self
+
+
+class CategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    branch_id: int
+    name: str
+    kind: str
+    is_active: bool
+
+
+class EmployeeResponse(BaseModel):
+    id: int
+    name: str

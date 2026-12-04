@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تسجيل مصروف أو شراء</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="bg-white border-bottom">
+    <div class="container d-flex justify-content-between align-items-center py-3">
+      <a href="/cashier.html" class="brand fs-4 text-decoration-none">كاشير المحل</a>
+      <a href="/cashier.html" class="btn btn-outline-secondary">رجوع</a>
+    </div>
+  </nav>
+  <main class="container py-4" style="max-width:620px">
+    <section class="card-soft p-4">
+      <h1 class="h3 brand mb-4">شراء ومصاريف المحل</h1>
+      <div class="d-grid gap-2 mb-4">
+        <button class="purchase-type-btn active" type="button" data-type="purchase_goods" aria-pressed="true">شراء بضاعة</button>
+        <button class="purchase-type-btn" type="button" data-type="shop_expense" aria-pressed="false">مصروف محل</button>
+        <button class="purchase-type-btn" type="button" data-type="business_obligation" aria-pressed="false">التزام تجاري</button>
+        <button class="purchase-type-btn" type="button" data-type="employee_withdrawal" aria-pressed="false">سحوبات موظف</button>
+      </div>
+      <div id="error" class="alert alert-danger d-none" role="alert"></div>
+      <form id="purchaseForm">
+        <div id="employeeField" class="d-none mb-3">
+          <label for="employee" class="form-label fw-semibold">الموظف</label>
+          <select id="employee" class="form-select">
+            <option value="">جارٍ تحميل الموظفين...</option>
+          </select>
+        </div>
+
+        <label for="amount" class="form-label fw-semibold">المبلغ</label>
+        <input id="amount" class="form-control mb-3" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+
+        <label for="details" class="form-label fw-semibold">التفاصيل (اختياري)</label>
+        <textarea id="details" class="form-control mb-4" rows="3" maxlength="10000"></textarea>
+
+        <button id="saveBtn" class="btn btn-accent w-100 py-2 fw-bold" type="submit">حفظ الحركة</button>
+      </form>
+    </section>
+  </main>
+  <div id="toast" class="success-toast" role="status" aria-live="polite">تم حفظ الحركة بنجاح</div>
+  <script src="/js/api.js"></script>
+  <script>
+    let selectedType = "purchase_goods";
+    let employeesLoaded = false;
+    const employeeField = document.getElementById("employeeField");
+    const employeeSelect = document.getElementById("employee");
+    const errorBox = document.getElementById("error");
+    const saveButton = document.getElementById("saveBtn");
+
+    async function loadEmployees() {
+      if (employeesLoaded) return;
+      const employees = await api("/employees");
+      employeeSelect.replaceChildren(new Option("اختر الموظف", ""));
+      employees.forEach((employee) => employeeSelect.add(new Option(employee.name, employee.id)));
+      employeesLoaded = true;
+      if (employees.length === 0) {
+        employeeSelect.replaceChildren(new Option("لا يوجد موظفون نشطون", ""));
+        saveButton.disabled = true;
+      }
+    }
+
+    document.querySelectorAll(".purchase-type-btn").forEach((button) => {
+      button.addEventListener("click", async () => {
+        selectedType = button.dataset.type;
+        document.querySelectorAll(".purchase-type-btn").forEach((item) => {
+          const active = item === button;
+          item.classList.toggle("active", active);
+          item.setAttribute("aria-pressed", String(active));
+        });
+        const isWithdrawal = selectedType === "employee_withdrawal";
+        employeeField.classList.toggle("d-none", !isWithdrawal);
+        employeeSelect.required = isWithdrawal;
+        saveButton.disabled = isWithdrawal && employeesLoaded && employeeSelect.options.length <= 1;
+        errorBox.classList.add("d-none");
+        if (isWithdrawal) {
+          try {
+            await loadEmployees();
+          } catch (error) {
+            errorBox.textContent = error.message;
+            errorBox.classList.remove("d-none");
+          }
+        }
+      });
+    });
+
+    document.getElementById("purchaseForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errorBox.classList.add("d-none");
+      saveButton.disabled = true;
+      try {
+        const payload = {
+          type: selectedType,
+          amount: document.getElementById("amount").value,
+          details: document.getElementById("details").value,
+        };
+        if (selectedType === "employee_withdrawal") {
+          payload.employee_id = Number(employeeSelect.value);
+        }
+        await api("/transactions/purchase", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        document.getElementById("toast").classList.add("show");
+        setTimeout(() => location.href = "/cashier.html", 900);
+      } catch (error) {
+        errorBox.textContent = error.message;
+        errorBox.classList.remove("d-none");
+        saveButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

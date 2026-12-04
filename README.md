@@ -11,3 +11,9 @@ python -m api.scripts.create_owner --name "Shop Owner" --email owner@example.com
 ```
 
 The script prompts for a password and creates the initial branch if needed. Start the API locally with `uvicorn api.index:app --reload`.
+
+## Cashier transactions
+
+After signing in, use the cashier page to record sales and purchases/expenses. The API stores sales as positive amounts and purchase types as negative amounts; employees and categories are scoped to the signed-in user's branch. Owners can manage sale categories with `GET/POST /api/categories` and `PUT /api/categories/{id}` (send `{"is_active": false}` to disable a category).
+
+Apply schema changes with `python -m alembic upgrade head`. The cashier pages are `/cashier.html`, `/sale.html`, and `/purchase.html`; unauthenticated visits return to `/login.html`.
