@@ -1,6 +1,10 @@
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from fastapi import Depends
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+from api.database import get_db
 
 app = FastAPI(title="Bikeshop Cashier")
 
@@ -11,4 +15,10 @@ def health():
 # Serves public/ locally and on the VPS (Vercel serves it by itself).
 # Keep this last so it doesn't shadow /api routes.
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
+
+@app.get("/api/db-check")
+def db_check(db: Session = Depends(get_db)):
+    db.execute(text("select 1"))
+    return {"db": "ok"}
+
 app.mount("/", StaticFiles(directory=PUBLIC, html=True, check_dir=False), name="public")
