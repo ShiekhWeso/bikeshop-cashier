@@ -1,7 +1,7 @@
 from datetime import date, datetime, time, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from api.database import get_db
 from api.models import Category, Transaction, User
@@ -112,7 +112,7 @@ def list_transactions(
     date_to: date | None = None,
     type: str | None = Query(
         default=None,
-        pattern="^(sale|purchase_goods|shop_expense|business_obligation|employee_withdrawal)$",
+        pattern="^(sale|purchase_goods|shop_expense|business_obligation|employee_withdrawal|debt_collection)$",
     ),
     limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
@@ -141,7 +141,11 @@ def list_transactions(
     if type is not None:
         statement = statement.where(Transaction.type == type)
 
-    statement = statement.order_by(Transaction.created_at.desc(), Transaction.id.desc()).limit(limit)
+    statement = (
+        statement.options(selectinload(Transaction.customer))
+        .order_by(Transaction.created_at.desc(), Transaction.id.desc())
+        .limit(limit)
+    )
     return list(db.scalars(statement))
 
 
@@ -170,6 +174,11 @@ def cancel_transaction(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="تم إلغاء هذه الحركة بالفعل",
+        )
+    if transaction.type == "debt_collection":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="لا يمكن إلغاء تحصيل دين من سجل الحركات",
         )
 
     transaction.cancelled_at = datetime.now(timezone.utc)

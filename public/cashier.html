@@ -55,6 +55,7 @@
       shop_expense: "مصروف محل",
       business_obligation: "التزام تجاري",
       employee_withdrawal: "سحوبات موظف",
+      debt_collection: "تحصيل دين",
     };
     api(`/transactions?date_from=${todayString}&date_to=${todayString}&limit=500`)
       .then((transactions) => {
@@ -80,7 +81,9 @@
             minute: "2-digit",
           });
           const details = document.createElement("div");
-          details.textContent = transaction.details || typeLabels[transaction.type];
+          details.textContent = transaction.type === "debt_collection"
+            ? `${typeLabels[transaction.type]} - ${transaction.customer_name || ""}`
+            : transaction.details || typeLabels[transaction.type];
           if (transaction.cancelled_at) details.textContent += " - ملغاة";
           info.append(time, details);
 

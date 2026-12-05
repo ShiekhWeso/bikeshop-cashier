@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>حساب العميل</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="bg-white border-bottom">
+    <div class="container d-flex justify-content-between align-items-center py-3">
+      <a href="/cashier.html" class="brand fs-4 text-decoration-none">كاشير المحل</a>
+      <a href="/debts.html" class="btn btn-outline-secondary">رجوع للديون</a>
+    </div>
+  </nav>
+  <main class="container py-4" style="max-width:900px">
+    <div id="error" class="alert alert-danger d-none" role="alert"></div>
+    <section id="customerInfo" class="card-soft p-4 mb-4">
+      <p class="text-muted mb-0">جارٍ تحميل حساب العميل...</p>
+    </section>
+    <section class="card-soft p-4 mb-4">
+      <h2 class="h5 fw-bold mb-3">المشتريات المسجلة كدين</h2>
+      <div id="purchases" class="d-grid gap-2"></div>
+    </section>
+    <section class="card-soft p-4">
+      <h2 class="h5 fw-bold mb-3">الدفعات</h2>
+      <form id="paymentForm" class="row g-2 align-items-end mb-4">
+        <div class="col-12 col-sm">
+          <label for="amount" class="form-label fw-semibold">مبلغ الدفعة</label>
+          <input id="amount" class="form-control" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+        </div>
+        <div class="col-12 col-sm-auto">
+          <button id="paymentButton" class="btn btn-brand fw-bold w-100" type="submit">تسجيل دفعة</button>
+        </div>
+      </form>
+      <div id="paymentError" class="alert alert-danger d-none" role="alert"></div>
+      <div id="payments" class="d-grid gap-2"></div>
+    </section>
+  </main>
+  <script src="/js/api.js"></script>
+  <script>
+    const customerId = new URLSearchParams(location.search).get("id");
+    const money = (value) => Number(value).toLocaleString("ar", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+    function showError(element, error) {
+      element.textContent = error.message;
+      element.classList.remove("d-none");
+    }
+
+    function row(title, subtitle, amount, amountClass = "") {
+      const item = document.createElement("article");
+      item.className = "card-soft transaction-row";
+      const info = document.createElement("div");
+      const heading = document.createElement("strong");
+      heading.textContent = title;
+      info.append(heading);
+      if (subtitle) {
+        const detail = document.createElement("div");
+        detail.className = "small text-muted";
+        detail.textContent = subtitle;
+        info.append(detail);
+      }
+      const value = document.createElement("strong");
+      value.className = amountClass;
+      value.textContent = money(amount);
+      item.append(info, value);
+      return item;
+    }
+
+    async function loadCustomer() {
+      const error = document.getElementById("error");
+      try {
+        if (!customerId || !/^\d+$/.test(customerId)) {
+          throw new Error("رقم العميل غير صالح");
+        }
+        const customer = await api(`/customers/${customerId}`);
+        document.title = `حساب ${customer.name}`;
+        const info = document.getElementById("customerInfo");
+        info.replaceChildren();
+        const heading = document.createElement("div");
+        heading.className = "d-flex justify-content-between align-items-start gap-3 mb-3";
+        const name = document.createElement("div");
+        const title = document.createElement("h1");
+        title.className = "h3 brand mb-1";
+        title.textContent = customer.name;
+        name.append(title);
+        if (customer.phone) {
+          const phone = document.createElement("div");
+          phone.className = "text-muted";
+          phone.textContent = customer.phone;
+          name.append(phone);
+        }
+        const remaining = document.createElement("strong");
+        remaining.className = "fs-5 text-danger text-nowrap";
+        remaining.textContent = `المتبقي: ${money(customer.remaining)}`;
+        heading.append(name, remaining);
+        const totals = document.createElement("div");
+        totals.className = "row g-2";
+        [
+          ["إجمالي الديون", customer.total_debt],
+          ["إجمالي المدفوع", customer.total_paid],
+        ].forEach(([label, amount]) => {
+          const column = document.createElement("div");
+          column.className = "col-6";
+          const total = document.createElement("div");
+          total.className = "rounded bg-light p-2";
+          const caption = document.createElement("div");
+          caption.className = "small text-muted";
+          caption.textContent = label;
+          const value = document.createElement("strong");
+          value.textContent = money(amount);
+          total.append(caption, value);
+          column.append(total);
+          totals.append(column);
+        });
+        info.append(heading, totals);
+
+        const purchaseList = document.getElementById("purchases");
+        purchaseList.replaceChildren();
+        if (customer.purchases.length === 0) {
+          purchaseList.textContent = "لا توجد مشتريات مسجلة كدين";
+          purchaseList.className = "text-muted";
+        } else {
+          purchaseList.className = "d-grid gap-2";
+          customer.purchases.forEach((purchase) => {
+            const details = [purchase.category_name, purchase.details].filter(Boolean).join(" — ");
+            const item = row(details || "دين", new Date(purchase.created_at).toLocaleString("ar"), purchase.price, "text-danger");
+            if (purchase.cancelled_at) item.classList.add("cancelled-row");
+            purchaseList.append(item);
+          });
+        }
+
+        const paymentList = document.getElementById("payments");
+        paymentList.replaceChildren();
+        if (customer.payments.length === 0) {
+          paymentList.textContent = "لا توجد دفعات مسجلة";
+          paymentList.className = "text-muted";
+        } else {
+          paymentList.className = "d-grid gap-2";
+          customer.payments.forEach((payment) => {
+            paymentList.append(row("دفعة", new Date(payment.created_at).toLocaleString("ar"), payment.amount, "text-success"));
+          });
+        }
+      } catch (loadError) {
+        showError(error, loadError);
+      }
+    }
+
+    document.getElementById("paymentForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const paymentError = document.getElementById("paymentError");
+      paymentError.classList.add("d-none");
+      const button = document.getElementById("paymentButton");
+      button.disabled = true;
+      try {
+        await api(`/customers/${customerId}/payments`, {
+          method: "POST",
+          body: JSON.stringify({ amount: document.getElementById("amount").value }),
+        });
+        event.target.reset();
+        await loadCustomer();
+      } catch (paymentFailure) {
+        showError(paymentError, paymentFailure);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    loadCustomer();
+  </script>
+</body>
+</html>
